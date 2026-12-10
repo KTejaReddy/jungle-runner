@@ -1,0 +1,615 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <meta name="pillowfort:mobile-ready">
+  <title>JUNGLE RUSH: THE LOST RELIC</title>
+  <script src="https://www.gstatic.com/pillowfort/storage/v1.js" crossorigin="anonymous"></script>
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.186.1/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.186.1/examples/jsm/",
+      "@dimforge/rapier3d-compat": "https://cdn.jsdelivr.net/npm/@dimforge/rapier3d-compat@0.21.0/dist/rapier.mjs"
+    }
+  }
+  </script>
+  <style>
+    @font-face {
+      font-family: 'LilitaOne';
+      src: url('assets/fonts/LilitaOne-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'VarelaRound';
+      src: url('assets/fonts/VarelaRound-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    html, body {
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: #142c24;
+      font-family: 'VarelaRound', sans-serif;
+      color: #fff7e0;
+    }
+
+    #game-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100dvh;
+      display: block;
+      touch-action: none;
+    }
+
+    .overlay {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      padding: clamp(14px, 2.5vw, 24px);
+      z-index: 10;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    /* ---------------- MAIN MENU ---------------- */
+    #screen-title {
+      justify-content: space-between;
+      align-items: center;
+      background: linear-gradient(
+        180deg,
+        rgba(12, 30, 22, 0.56) 0%,
+        rgba(12, 30, 22, 0.08) 42%,
+        rgba(12, 30, 22, 0.65) 100%
+      );
+    }
+
+    .title-header {
+      text-align: center;
+      margin-top: clamp(8px, 2vh, 22px);
+      pointer-events: none;
+    }
+
+    .title-kicker {
+      display: inline-block;
+      font-family: 'LilitaOne', cursive;
+      font-size: clamp(13px, 1.8vw, 17px);
+      letter-spacing: 3px;
+      color: #5cf5c8;
+      text-shadow: 0 2px 6px rgba(0, 0, 0, 0.85);
+      margin-bottom: 4px;
+    }
+
+    .title-main {
+      font-family: 'LilitaOne', cursive;
+      font-size: clamp(36px, 6.4vw, 68px);
+      line-height: 0.96;
+      letter-spacing: 1.5px;
+      color: #ffe066;
+      text-shadow:
+        0 4px 0 #7b420c,
+        0 8px 18px rgba(0, 0, 0, 0.72);
+    }
+
+    .title-sub {
+      font-family: 'LilitaOne', cursive;
+      font-size: clamp(18px, 2.8vw, 30px);
+      letter-spacing: 2.5px;
+      color: #fff3cc;
+      text-shadow:
+        0 3px 0 #264d36,
+        0 6px 14px rgba(0, 0, 0, 0.72);
+      margin-top: 2px;
+    }
+
+    .title-bottom {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 14px;
+      margin-bottom: clamp(10px, 3vh, 28px);
+      pointer-events: auto;
+    }
+
+    .title-stats {
+      display: flex;
+      gap: 14px;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+
+    .stone-chip {
+      background: linear-gradient(180deg, rgba(46, 56, 44, 0.92), rgba(26, 36, 28, 0.95));
+      border: 2px solid #c99a3a;
+      border-radius: 14px;
+      padding: 8px 18px;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 240, 180, 0.28);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 15px;
+      color: #e9f2df;
+    }
+
+    .stone-chip strong {
+      font-family: 'LilitaOne', cursive;
+      font-size: 20px;
+      color: #ffd84d;
+      letter-spacing: 0.5px;
+    }
+
+    .title-actions {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+
+    .btn-relic {
+      pointer-events: auto;
+      cursor: pointer;
+      font-family: 'LilitaOne', cursive;
+      letter-spacing: 1.5px;
+      border-radius: 16px;
+      border: 3px solid #fff0a8;
+      padding: 14px 44px;
+      font-size: clamp(22px, 3vw, 28px);
+      color: #2b1604;
+      background: linear-gradient(180deg, #ffe66b 0%, #f59e1d 100%);
+      box-shadow:
+        0 6px 0 #8a4907,
+        0 10px 22px rgba(0, 0, 0, 0.55);
+      transition: transform 0.1s ease, filter 0.12s ease;
+    }
+
+    .btn-relic:hover {
+      filter: brightness(1.07);
+      transform: translateY(-2px);
+    }
+
+    .btn-relic:active {
+      transform: translateY(3px);
+      box-shadow: 0 2px 0 #8a4907, 0 4px 10px rgba(0, 0, 0, 0.5);
+    }
+
+    .btn-stone {
+      pointer-events: auto;
+      cursor: pointer;
+      font-family: 'LilitaOne', cursive;
+      letter-spacing: 1px;
+      border-radius: 14px;
+      border: 2px solid #8eb88a;
+      padding: 12px 22px;
+      font-size: 18px;
+      color: #eefbe8;
+      background: linear-gradient(180deg, #3c5942 0%, #243929 100%);
+      box-shadow:
+        0 4px 0 #152218,
+        0 8px 16px rgba(0, 0, 0, 0.45);
+      transition: transform 0.1s ease, filter 0.12s ease;
+    }
+
+    .btn-stone:hover {
+      filter: brightness(1.12);
+      transform: translateY(-1px);
+    }
+
+    .btn-stone:active {
+      transform: translateY(2px);
+    }
+
+    .controls-hint {
+      font-size: 13px;
+      color: #d7ebd4;
+      text-shadow: 0 2px 4px rgba(0, 0, 0, 0.85);
+      text-align: center;
+      opacity: 0.92;
+    }
+
+    /* ---------------- GAMEPLAY HUD ---------------- */
+    #hud-gameplay {
+      justify-content: flex-start;
+    }
+
+    .hud-top {
+      display: grid;
+      grid-template-columns: auto 1fr auto;
+      align-items: start;
+      gap: 12px;
+      width: 100%;
+    }
+
+    .hud-counters {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .hud-plate {
+      background: linear-gradient(180deg, rgba(31, 44, 34, 0.86), rgba(18, 28, 21, 0.92));
+      border: 2px solid #cfa03e;
+      border-radius: 12px;
+      padding: 6px 14px;
+      min-width: 128px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      box-shadow: 0 4px 10px rgba(0, 0, 0, 0.42);
+    }
+
+    .hud-label {
+      font-size: 11px;
+      letter-spacing: 1px;
+      color: #b7d6b2;
+      text-transform: uppercase;
+    }
+
+    .hud-value {
+      font-family: 'LilitaOne', cursive;
+      font-size: clamp(20px, 2.6vw, 26px);
+      color: #ffe26a;
+      text-shadow: 0 2px 4px rgba(0, 0, 0, 0.7);
+    }
+
+    .mult-badge {
+      background: #3bf07b;
+      color: #0d2b18;
+      font-family: 'LilitaOne', cursive;
+      font-size: 13px;
+      padding: 2px 7px;
+      border-radius: 8px;
+    }
+
+    .hud-powerups {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 8px;
+      padding-top: 2px;
+    }
+
+    .pu-pill {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: rgba(18, 30, 23, 0.88);
+      border: 2px solid var(--pu-color, #ffd84d);
+      border-radius: 12px;
+      padding: 5px 10px;
+      min-width: 116px;
+      box-shadow: 0 3px 10px rgba(0, 0, 0, 0.45);
+    }
+
+    .pu-badge {
+      font-family: 'LilitaOne', cursive;
+      font-size: 14px;
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      background: var(--pu-color, #ffd84d);
+      color: #142218;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .pu-info {
+      flex: 1;
+    }
+
+    .pu-label {
+      font-family: 'LilitaOne', cursive;
+      font-size: 11px;
+      letter-spacing: 0.7px;
+      color: #f6fff2;
+      margin-bottom: 3px;
+    }
+
+    .pu-bar {
+      width: 100%;
+      height: 6px;
+      background: rgba(255, 255, 255, 0.18);
+      border-radius: 4px;
+      overflow: hidden;
+    }
+
+    .pu-fill {
+      height: 100%;
+      background: var(--pu-color, #ffd84d);
+      border-radius: 4px;
+    }
+
+    .btn-pause {
+      pointer-events: auto;
+      cursor: pointer;
+      font-family: 'LilitaOne', cursive;
+      font-size: 16px;
+      letter-spacing: 1px;
+      padding: 10px 16px;
+      border-radius: 12px;
+      border: 2px solid #cfa03e;
+      color: #fff3cf;
+      background: linear-gradient(180deg, rgba(44, 62, 46, 0.92), rgba(24, 38, 28, 0.95));
+      box-shadow: 0 4px 10px rgba(0, 0, 0, 0.45);
+    }
+
+    .btn-pause:hover {
+      filter: brightness(1.14);
+    }
+
+    .hud-toast {
+      align-self: center;
+      margin-top: 14px;
+      background: rgba(16, 28, 20, 0.92);
+      border: 2px solid #ffd84d;
+      border-radius: 14px;
+      padding: 8px 20px;
+      font-family: 'LilitaOne', cursive;
+      font-size: clamp(18px, 2.5vw, 24px);
+      letter-spacing: 1px;
+      text-shadow: 0 2px 5px rgba(0, 0, 0, 0.8);
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.5);
+    }
+
+    .toast-pop {
+      animation: toastPop 0.25s ease-out;
+    }
+
+    @keyframes toastPop {
+      from { transform: scale(0.75) translateY(-8px); opacity: 0; }
+      to { transform: scale(1) translateY(0); opacity: 1; }
+    }
+
+    /* ---------------- MODALS (PAUSE / GAME OVER / SETTINGS) ---------------- */
+    .modal-backdrop {
+      justify-content: center;
+      align-items: center;
+      background: rgba(10, 20, 15, 0.62);
+      pointer-events: auto;
+    }
+
+    .temple-panel {
+      width: min(410px, 92vw);
+      background: linear-gradient(180deg, #2b3f30 0%, #19281e 100%);
+      border: 3px solid #d4a342;
+      border-radius: 22px;
+      padding: 24px 24px 26px;
+      box-shadow:
+        0 14px 36px rgba(0, 0, 0, 0.68),
+        inset 0 2px 0 rgba(255, 236, 170, 0.25);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 16px;
+      text-align: center;
+    }
+
+    .panel-title {
+      font-family: 'LilitaOne', cursive;
+      font-size: clamp(28px, 4vw, 36px);
+      letter-spacing: 1.5px;
+      color: #ffe066;
+      text-shadow: 0 3px 0 #703b08;
+    }
+
+    .new-best-banner {
+      background: linear-gradient(90deg, #3bf07b, #ffd84d);
+      color: #162917;
+      font-family: 'LilitaOne', cursive;
+      font-size: 15px;
+      letter-spacing: 1.2px;
+      padding: 5px 16px;
+      border-radius: 999px;
+      box-shadow: 0 3px 10px rgba(0, 0, 0, 0.4);
+    }
+
+    .stat-grid {
+      width: 100%;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+    }
+
+    .stat-box {
+      background: rgba(12, 22, 16, 0.72);
+      border: 2px solid rgba(207, 160, 62, 0.45);
+      border-radius: 14px;
+      padding: 10px 6px;
+    }
+
+    .stat-box-label {
+      font-size: 11px;
+      color: #b4d1af;
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+      margin-bottom: 4px;
+    }
+
+    .stat-box-val {
+      font-family: 'LilitaOne', cursive;
+      font-size: 22px;
+      color: #ffe26a;
+    }
+
+    .panel-buttons {
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .panel-buttons .btn-relic,
+    .panel-buttons .btn-stone {
+      width: 100%;
+      padding: 12px 18px;
+      font-size: 20px;
+    }
+
+    .setting-row {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      background: rgba(12, 22, 16, 0.65);
+      border: 1px solid rgba(142, 184, 138, 0.35);
+      border-radius: 12px;
+      padding: 10px 14px;
+      font-size: 15px;
+    }
+
+    .setting-row input[type="range"] {
+      width: 160px;
+      accent-color: #ffd84d;
+      cursor: pointer;
+    }
+
+    .btn-stone.is-muted {
+      border-color: #e06d53;
+      color: #ffd0c4;
+    }
+
+    @media (max-width: 600px) {
+      .hud-plate {
+        min-width: 104px;
+        padding: 5px 10px;
+      }
+      .pu-pill {
+        min-width: 96px;
+        padding: 4px 8px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="game-canvas"></canvas>
+
+  <!-- MAIN MENU OVERLAY -->
+  <div id="screen-title" class="overlay">
+    <div class="title-header">
+      <div class="title-kicker">ENDLESS TEMPLE ESCAPE</div>
+      <h1 class="title-main">JUNGLE RUSH</h1>
+      <div class="title-sub">THE LOST RELIC</div>
+    </div>
+
+    <div class="title-bottom">
+      <div class="title-stats">
+        <div class="stone-chip">BEST <strong id="title-best">0m</strong></div>
+        <div class="stone-chip">COINS <strong id="title-coins">0</strong></div>
+      </div>
+      <div class="title-actions">
+        <button id="btn-play" class="btn-relic">PLAY</button>
+        <button id="btn-title-settings" class="btn-stone">SETTINGS</button>
+      </div>
+      <div class="controls-hint">A / D or Arrows: Lane • Space / Up: Jump • S / Down: Slide • Swipe on Mobile</div>
+    </div>
+  </div>
+
+  <!-- GAMEPLAY HUD -->
+  <div id="hud-gameplay" class="overlay hidden">
+    <div class="hud-top">
+      <div class="hud-counters">
+        <div class="hud-plate">
+          <span class="hud-label">DIST</span>
+          <span id="hud-distance" class="hud-value">0m</span>
+        </div>
+        <div class="hud-plate">
+          <span class="hud-label">COINS</span>
+          <span style="display:flex;align-items:center;gap:6px;">
+            <span id="hud-mult-badge" class="mult-badge hidden">2X</span>
+            <span id="hud-coins" class="hud-value">0</span>
+          </span>
+        </div>
+      </div>
+
+      <div id="hud-powerups" class="hud-powerups"></div>
+
+      <button id="btn-pause" class="btn-pause" aria-label="Pause">PAUSE</button>
+    </div>
+
+    <div id="hud-toast" class="hud-toast hidden"></div>
+  </div>
+
+  <!-- PAUSE MODAL -->
+  <div id="screen-pause" class="overlay modal-backdrop hidden">
+    <div class="temple-panel">
+      <h2 class="panel-title">PAUSED</h2>
+      <div class="panel-buttons">
+        <button id="btn-resume" class="btn-relic">RESUME</button>
+        <button id="btn-pause-restart" class="btn-stone">RESTART</button>
+        <button id="btn-pause-settings" class="btn-stone">SETTINGS</button>
+        <button id="btn-pause-menu" class="btn-stone">MAIN MENU</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- GAME OVER MODAL -->
+  <div id="screen-gameover" class="overlay modal-backdrop hidden">
+    <div class="temple-panel">
+      <h2 class="panel-title">CAUGHT!</h2>
+      <div id="go-new-best" class="new-best-banner hidden">NEW BEST DISTANCE!</div>
+      <div class="stat-grid">
+        <div class="stat-box">
+          <div class="stat-box-label">DISTANCE</div>
+          <div id="go-distance" class="stat-box-val">0m</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-box-label">COINS</div>
+          <div id="go-coins" class="stat-box-val">0</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-box-label">BEST</div>
+          <div id="go-best" class="stat-box-val">0m</div>
+        </div>
+      </div>
+      <div class="panel-buttons">
+        <button id="btn-go-restart" class="btn-relic">RUN AGAIN</button>
+        <button id="btn-go-menu" class="btn-stone">MAIN MENU</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- SETTINGS MODAL -->
+  <div id="screen-settings" class="overlay modal-backdrop hidden">
+    <div class="temple-panel">
+      <h2 class="panel-title">SETTINGS</h2>
+      <div class="setting-row">
+        <label for="slider-music">Music</label>
+        <input id="slider-music" type="range" min="0" max="100" value="55">
+      </div>
+      <div class="setting-row">
+        <label for="slider-sfx">Sound FX</label>
+        <input id="slider-sfx" type="range" min="0" max="100" value="85">
+      </div>
+      <div class="panel-buttons">
+        <button id="btn-mute" class="btn-stone">SOUND: ON</button>
+        <button id="btn-settings-close" class="btn-relic">DONE</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="dist/bundle.js"></script>
+</body>
+</html>
